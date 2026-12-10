@@ -5472,13 +5472,18 @@
      each module's own row shape (V67's L). `short` is
      the stack rail's tag where it differs. Edit HERE and nowhere else; the
      case PAGES' registry (c3Data) is a different concern and stands. */
+  /* SMOOTH-1: `ink` is the logo PNG's ink box, baked -- [x, y, w, h, W, H] in the file's own pixels: the box of every
+     pixel with alpha over 8, then the file's width and height. logoInk() used to find it at run time by reading every
+     pixel of the PNG (60-140 ms of main thread per logo, twice over, in the middle of the loader's animation). A row
+     with no `ink`, or whose file is no longer W x H, is still measured at run time exactly as before -- so a new or
+     re-exported logo works without this, it is only slower until its box is written here. */
   const CASES = [
-    { key:'lions2024', title:'Cannes Lions 2024', loop:'Lions24/Lions24Loop.mp4', first:'Lions24/Lions24First.jpg', logo:'Lions24/CL24LogoT.png', s:4.129, c:0.5000, w:4.1355, h:3.2258, role:'Creative Lead' },  // opens in the hero slot
-    { key:'lions2025', title:'Cannes Lions 2025', loop:'Lions25/Lions25Loop.mp4', first:'Lions25/Lions25First.jpg', logo:'Lions25/CL25LogoT.png', s:4.094, c:0.5000, w:4.1355, h:3.2258, role:'Creative Lead' },
-    { key:'money2020', title:'Money20/20 Awards', short:'Money20/20', loop:'M2020/M2020Loop.mp4', first:'M2020/M2020First.jpg', logo:'M2020/M2020LogoT.png', s:2.370, c:0.4995, role:'Creative Lead' },
-    { key:'blackhat',  title:'Black Hat', loop:'BH/BHLoop.mp4', first:'BH/BHFirst.jpg', logo:'BH/BHLogoT.png', s:3.401, c:0.5415, role:'Creative Lead' },
-    { key:'lions2023', title:'Cannes Lions 2023', loop:'Lions23/Lions23Loop.mp4', first:'Lions23/Lions23First.jpg', logo:'Lions23/CL23LogoT.png', s:4.113, c:0.5000, w:4.1161, h:3.2258, role:'Creative Lead' },
-    { key:'limits',    title:'LIMITS', loop:'Limits/LimitsLoop.mp4', first:'Limits/LimitsFirst.jpg', logo:'Limits/LimitsLogoT.png', s:2.584, c:0.4870, role:'Freelance Creative Director' },
+    { key:'lions2024', title:'Cannes Lions 2024', loop:'Lions24/Lions24Loop.mp4', first:'Lions24/Lions24First.jpg', logo:'Lions24/CL24LogoT.png', ink:[0, 345, 1280, 310, 1282, 1000], s:4.129, c:0.5000, w:4.1355, h:3.2258, role:'Creative Lead' },  // opens in the hero slot
+    { key:'lions2025', title:'Cannes Lions 2025', loop:'Lions25/Lions25Loop.mp4', first:'Lions25/Lions25First.jpg', logo:'Lions25/CL25LogoT.png', ink:[0, 345, 1269, 310, 1282, 1000], s:4.094, c:0.5000, w:4.1355, h:3.2258, role:'Creative Lead' },
+    { key:'money2020', title:'Money20/20 Awards', short:'Money20/20', loop:'M2020/M2020Loop.mp4', first:'M2020/M2020First.jpg', logo:'M2020/M2020LogoT.png', ink:[0, 289, 1000, 422, 1000, 1000], s:2.370, c:0.4995, role:'Creative Lead' },
+    { key:'blackhat',  title:'Black Hat', loop:'BH/BHLoop.mp4', first:'BH/BHFirst.jpg', logo:'BH/BHLogoT.png', ink:[2, 395, 997, 294, 1000, 1000], s:3.401, c:0.5415, role:'Creative Lead' },
+    { key:'lions2023', title:'Cannes Lions 2023', loop:'Lions23/Lions23Loop.mp4', first:'Lions23/Lions23First.jpg', logo:'Lions23/CL23LogoT.png', ink:[0, 345, 1275, 310, 1276, 1000], s:4.113, c:0.5000, w:4.1161, h:3.2258, role:'Creative Lead' },
+    { key:'limits',    title:'LIMITS', loop:'Limits/LimitsLoop.mp4', first:'Limits/LimitsFirst.jpg', logo:'Limits/LimitsLogoT.png', ink:[1, 294, 997, 387, 1000, 1000], s:2.584, c:0.4870, role:'Freelance Creative Director' },
   ];
 
 
@@ -15374,12 +15379,22 @@ document.querySelectorAll('.c2-line').forEach(c2Pull);   /* 411: the contact pag
         if (Math.abs(y - foot) > .01) el.style.setProperty('--m-dy', d.toFixed(2) + 'px'); });
     }
     const inkBox = {};
+    /* SMOOTH-1: the boxes baked in CASES (`ink`), by the src logoInk is asked for. Used only when the loaded file is
+       still the size the box was taken from; anything else is read off the pixels as before. */
+    const inkBaked = {};
+    CASES.forEach(r => { const k = r.ink; if (k && k.length === 6) inkBaked[encodeURI(ROOT + r.logo)] = { x:k[0], y:k[1], w:k[2], h:k[3], W:k[4], H:k[5] }; });
+    const inkWait = {};   /* SMOOTH-1: callers waiting on a src already being read -- the read happens once, not once per caller */
     function logoInk(src, cb){
       if (inkBox[src]){ cb(inkBox[src]); return; }
+      if (inkWait[src]){ inkWait[src].push(cb); return; }
+      inkWait[src] = [cb];
+      const done = box => { const q = inkWait[src] || []; delete inkWait[src]; q.forEach(f => { try { f(box); } catch (e) {} }); };
       const im = new Image();
       im.onload = () => {
         let box = { x:0, y:0, w:im.naturalWidth, h:im.naturalHeight, W:im.naturalWidth, H:im.naturalHeight };
-        try {
+        const bk = inkBaked[src];
+        if (bk && bk.W === im.naturalWidth && bk.H === im.naturalHeight) box = bk;   /* the baked box: no pixel is read */
+        else try {
           const cv = document.createElement('canvas'); cv.width = im.naturalWidth; cv.height = im.naturalHeight;
           const cx = cv.getContext('2d', { willReadFrequently:true }); cx.drawImage(im, 0, 0);
           const d = cx.getImageData(0, 0, cv.width, cv.height).data;
@@ -15389,9 +15404,9 @@ document.querySelectorAll('.c2-line').forEach(c2Pull);   /* 411: the contact pag
           }
           if (bo >= t && r >= l) box = { x:l, y:t, w:r - l + 1, h:bo - t + 1, W:cv.width, H:cv.height };
         } catch (e) {}   /* an unreadable canvas falls back to the file's own box */
-        inkBox[src] = box; cb(box);
+        inkBox[src] = box; done(box);
       };
-      im.onerror = () => cb(null);
+      im.onerror = () => done(null);
       im.src = src;
     }
     /* 506: every mark's ink is read once, up front, so a case swap can size
@@ -15438,7 +15453,18 @@ document.querySelectorAll('.c2-line').forEach(c2Pull);   /* 411: the contact pag
     }
     MOB.hooks.push(() => { const mk = byId('h4cmark'); if (mk && mk._i !== undefined) markSub(mk._i); });   /* 512b: a mode switch re-writes the corners (phone: text title, year over type; desktop: logo + rows) */
     /* warm every mark's ink at idle, so the first swap is already synchronous */
-    addEventListener('load', () => setTimeout(() => L.forEach(r => logoInk(encodeURI(ROOT + r[2]), () => {})), 1200));
+    /* SMOOTH-1: 'load' + 1.2s is not idle -- it lands in the middle of the loader's statement. A baked mark costs
+       nothing, so those still warm here; a mark that has to be READ waits until the loader has gone (siteReady; 30s
+       at the outside), and they are read one at a time with the page given a breath between. */
+    addEventListener('load', () => setTimeout(() => {
+      const all = L.map(r => encodeURI(ROOT + r[2]));
+      all.filter(s => inkBaked[s]).forEach(s => logoInk(s, () => {}));
+      const slow = all.filter(s => !inkBaked[s]);
+      if (!slow.length) return;
+      const idle = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout:2000 }) : setTimeout(f, 200);
+      const next = () => { const s = slow.shift(); if (s) logoInk(s, () => idle(next)); };
+      (function wait(){ if (siteReady || performance.now() > 30000) idle(next); else setTimeout(wait, 500); })();
+    }, 1200));
     function chrome(i){
       railShift(i);
       const a = byId('h4num'), b = byId('h4title'), c = byId('h4sum'), d = byId('h4role');
