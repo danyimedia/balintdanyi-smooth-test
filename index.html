@@ -12931,11 +12931,23 @@ document.querySelectorAll('.c2-line').forEach(c2Pull);   /* 411: the contact pag
           } else requestAnimationFrame(hand);
         })();
       }, Math.round(TFL * 0.55));   /* 477/478: handoff COUPLED to the real mark, not a clock -- from 55% (visually parked) the flown name waits until the header's own mark is actually THERE, then crossfades 140ms. A timed fade raced his menu reveal and blanked the whole header; now no double AND no blank, by construction (1.5s failsafe bounds the worst case) */
+      /* SMOOTH-3: THE TRAVEL IS A TRANSFORM, NOT `top`. An animated `top` is laid out on the main thread every frame
+         and lands on whole pixels, so the long slow tail of this curve moved in 1px steps. Instead `top` goes to the
+         landing value AT ONCE, a translateY puts the name back where it stood in the same breath (nothing is seen to
+         move), and the translate runs to zero on the flight's own clock and curve: the same path, sub-pixel, on the
+         compositor. It ENDS at translateY(0) on the landing `top`, exactly where the old flight ended, so the handoff
+         to the header's mark is untouched. The fold's margins and the size still ride their own transitions. */
+      const landTop = parseFloat(r.top.toFixed(1));
+      const stoodAt = ldName.getBoundingClientRect().top;
+      ldName.style.transition = 'none';
+      ldName.style.top = landTop + 'px';
+      ldName.style.transform = 'translateY(' + (stoodAt - landTop).toFixed(2) + 'px)';
+      void ldName.offsetWidth;              // the start is committed before the transition is named
       ldName.style.transition =
-        'top ' + TFL + 'ms ' + K18 + ', ' +
+        'transform ' + TFL + 'ms ' + K18 + ', ' +
         'font-size ' + TFL + 'ms ' + K18 + '';
       void ldName.offsetWidth;              // so the change is a transition
-      ldName.style.top = r.top.toFixed(1) + 'px';
+      ldName.style.transform = 'translateY(0px)';
       ldName.style.fontSize = fs;
       if (MOB.on){   /* 512a: the phone's bar -- B / D at SUBTITLE, D left of the menu icon: the flight lands on both (the size outranks .ld-name's TITLE) */
         ldName.style.transition += ', right ' + TFL + 'ms ' + K18;
