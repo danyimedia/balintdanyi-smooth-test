@@ -999,13 +999,20 @@
      both ends, steeper through the middle, which with the 0.65 lap makes the
      three arrivals melt into one another. The statement's words keep the
      house curve -- this is the name's own voice, not a retune of entIn. */
+  /* SMOOTH-2: THE BLUR RUNS AS ITS OWN ANIMATION. Chromium cannot run an animation that contains filter:blur() on the
+     compositor, and one blurred keyframe takes the whole animation with it -- so with blur in ldWordIn the MOVE and the
+     FADE ran on the main thread too, and froze whenever a script did. Two animations, one duration, one curve, one
+     delay (a single animation-delay serves both): the look is unchanged, the move and the fade are the compositor's,
+     and only the blur amount can still wait on a busy main thread. */
   .ld-name.play span{
-    animation:ldWordIn var(--ld-name-in) var(--c3-row-in-ease) both;   /* 440: the BRIEF subtitle's template -- a subtle move from the left with the usual blur+fade; the trio's own delays stand */
+    animation:ldWordIn var(--ld-name-in) var(--c3-row-in-ease) both,
+              ldWordInBlur var(--ld-name-in) var(--c3-row-in-ease) both;   /* 440: the BRIEF subtitle's template -- a subtle move from the left with the usual blur+fade; the trio's own delays stand */
   }
   @keyframes ldWordIn{
-    from{ opacity:0; transform:translateX(calc(-1 * var(--c3-row-in-dx))); filter:blur(9px); }
-    to  { opacity:1; transform:none; filter:blur(0); }
+    from{ opacity:0; transform:translateX(calc(-1 * var(--c3-row-in-dx))); }
+    to  { opacity:1; transform:none; }
   }
+  @keyframes ldWordInBlur{ from{ filter:blur(9px); } to{ filter:blur(0); } }
   .ld-name.play span:first-of-type{ animation-delay:var(--ld-balint-at); }
   .ld-name.play span:last-of-type { animation-delay:var(--ld-danyi-at); }
   .ld-name.play i::before{
@@ -1055,14 +1062,16 @@
      site's, and entIn is shared with the ideas list, the contact form and the
      menu, none of which asked to change. */
   .ld-copy.play b{
-    animation:ldWordUp var(--ld-word-in) cubic-bezier(.76,0,.24,1) both;   /* 449a: its OWN name -- the shared one shadowed the name's blurred keyframes */
+    animation:ldWordUp var(--ld-word-in) cubic-bezier(.76,0,.24,1) both,
+              ldWordUpBlur var(--ld-word-in) cubic-bezier(.76,0,.24,1) both;   /* 449a: its OWN name -- the shared one shadowed the name's blurred keyframes. SMOOTH-2: the blur apart, as the name's */
     animation-delay:calc(var(--ld-copy-at) + var(--i) * var(--ld-word-gap)
                          + var(--ln, 0) * var(--ld-line-pause));
   }
   @keyframes ldWordUp{
-    from{ opacity:0; transform:translateY(var(--ld-word-rise)); filter:blur(8px); }
-    to  { opacity:1; transform:translateY(0); filter:blur(0); }
+    from{ opacity:0; transform:translateY(var(--ld-word-rise)); }
+    to  { opacity:1; transform:translateY(0); }
   }
+  @keyframes ldWordUpBlur{ from{ filter:blur(8px); } to{ filter:blur(0); } }
   /* Out to the left, line by line, overlapping -- the stagger is a seventh of
      the travel. The block shrink-wraps to its longest line, so -100% is the
      same distance for all four and they leave as a body rather than fanning
