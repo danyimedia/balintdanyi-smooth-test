@@ -1714,7 +1714,13 @@
   .a4-belt2{ position:absolute; left:var(--a4-um); right:var(--a4-um); top:510px; height:52px; overflow:hidden; }   /* 411: the container simply holds; each LOGO carries its own reveal */
   .a4-belt2 .a4-lg2{ opacity:0; filter:blur(4px); }
   .a4-b2in{ position:absolute; inset:0; }
-  .a4-lg2{ position:absolute; top:50%; overflow:hidden; }
+  /* SMOOTH-5: PROMOTED, as the units are (426). Each logo is its own layer already (translate3d), and the belt moves it
+     by a fraction of a pixel every frame; without will-change Chrome re-draws a layer whenever its sub-pixel seat
+     changes, so all nine were re-rastered on every frame the belt was alive (traced, Chrome 158 at 2560px: 165 raster
+     tasks in 2.5s standing still on ROLE), and the frames shown before a re-draw landed went out with content
+     missing -- 14 such frames in one scroll down the page, every one of them on this slide. Promoted, the texture is
+     drawn once and only moved: 1 raster task, no missing frames. */
+  .a4-lg2{ position:absolute; top:50%; overflow:hidden; will-change:transform; }
   .a4-lg2 img{ position:absolute; display:block; max-width:none; filter:brightness(0); }   /* 388: the belt's ink is BLACK at all times -- it lives on the white card */
 
   .a4-row4 .a4-s:first-child{ justify-self:start; }
