@@ -2810,6 +2810,12 @@
     font-size:clamp(48px, 9.6vw, 168px);
     transition:font-size .5s cubic-bezier(.76,0,.24,1);
   }
+  /* SMOOTH-7: NO MOVE UNDER THE LOADER. The first header solve re-sizes this title the frame the name begins, and the
+     transition above then eased an unseen heading for half a second -- a font-size change is a re-layout, so the
+     page was laid out afresh on every frame of the name's arrival (traced, Chrome 158 at 2560px: 7-12ms of layout a
+     frame for the first 0.5s, out of a 13ms frame). Under the sheet it takes its size at once; the move is kept for
+     every change the visitor can see. */
+  body.ld-on .c2-title{ transition:none; }
   /* The heading's SIZE is written inline by the name solver, so it is driven
      from script (c2Apply) rather than by a rule here -- a stylesheet rule can
      never outrank an inline style, which is why the class alone did nothing.
