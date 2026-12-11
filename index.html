@@ -5574,8 +5574,29 @@
      hero's entrance waits on. A routed load (no sheet) runs them at 'load'. */
   let ldSix = false; const ldSixQ = [];
   const ldSaveData = () => { try { return !!(navigator.connection && navigator.connection.saveData); } catch (e) { return false; } };   /* the visitor asked the browser to save data: no Cannes Lions head start (it still loads on demand). 510c: the showreel's head start always runs -- his call */
+  /* SMOOTH-6: THE EXTRAS WAIT FOR THE STATEMENT. "The moment the six are in" is, on any visit with the loops cached,
+     the first breath of the loader -- so two Vimeo players booted and primed, and the About frames decoded, underneath
+     the name's arrival (traced, Chrome 158 at 2560px: both players' scripts at 0.5-0.8s after the name starts, their
+     video decoders at 1.0-1.1s, and the screen missing frames at exactly those moments -- the GPU's one thread serves
+     the decoders and the page alike, so even compositor-driven motion stalls). The head start stands (510c): it now
+     begins when the statement's last word has landed, at the start of the loader's still hold, about two seconds
+     before the sheet leaves. No sheet, a finished or cut-short run, a page already open: at once, as before. */
+  function ldQuiet(fn){
+    let ran = false; const run = () => { if (ran) return; ran = true; try { fn(); } catch (e) {} };
+    let cp = null; try { cp = document.getElementById('ldCopy'); } catch (e) {}
+    if (!cp || !cp.isConnected || siteReady || ldSkip || cp.classList.contains('done')) return run();
+    const busy = () => { try { if (!cp.isConnected || siteReady || cp.classList.contains('done')) return false;
+      if (!cp.classList.contains('play')) return true;   /* the fonts are still awaited: the words have not begun */
+      return cp.getAnimations({ subtree:true }).some(a => a.animationName === 'ldWordUp' && a.playState !== 'finished' && a.playState !== 'idle'); } catch (e) { return false; } };
+    if (!busy()) return run();
+    const chk = () => { if (!busy()) run(); };
+    cp.addEventListener('animationend', chk); cp.addEventListener('animationcancel', chk);
+    const iv = setInterval(() => { if (ran) clearInterval(iv); else chk(); }, 250);   /* the sheet torn down, the run cut short: no event tells of those */
+    setTimeout(run, 12000);   /* never held hostage: past any legitimate run, they go */
+  }
   function ldSixRun(){ const go = () => { while (ldSixQ.length){ try { ldSixQ.shift()(); } catch (e) {} } };
-    if (document.readyState === 'complete') setTimeout(go, 0); else addEventListener('load', () => setTimeout(go, 0), { once: true }); }
+    const when = () => ldQuiet(() => setTimeout(go, 0));
+    if (document.readyState === 'complete') when(); else addEventListener('load', when, { once: true }); }
   function ldAfterSix(fn){ ldSixQ.push(fn); if (ldSix) ldSixRun(); }
   function ldSixDone(){ if (ldSix) return; ldSix = true; ldSixRun(); }
   /* 510 (review): the GATE lets a loop in when the browser stops fetching it
