@@ -13137,19 +13137,43 @@ document.querySelectorAll('.c2-line').forEach(c2Pull);   /* 411: the contact pag
       ldSolve();
       hdrSolve();                    // the first REAL header solve (post-parse)
       if (s3()){ measure(); if (v67Ready) V67.reClear(); paint(); }   // the deck re-clears against true hdrH (511c2: V67's too -- it solved against the 140 placeholder)
-      ldName.classList.add('lit');
-      ldCopy.classList.add('lit');
-      ldCnt.classList.add('lit');
-      requestAnimationFrame(() => {
-        if (!ldSheet.isConnected) return;   /* 509: the safety valve tore the sheet down while this frame waited (a tab left in the background past it) -- there is nothing to count, and counting threw */
-        ldName.classList.add('play');
-        ldCopy.classList.add('play');
-        ldCount();
-        /* Seen already in this tab: the run still plays, but it can be cut short
-           at any point. 510: an input taken before this frame (the fonts wait)
-           was held by ldListen and lands a frame after the arm -- never before
-           the six are in, which a cached reload has at once. */
-        if (ldSeen) ldArm();
+      /* SMOOTH-8: THE NAME WAITS FOR THE SIX DECODERS. With the loops in the cache (every visit but the first) all
+         six start their video decoders in the quarter second after the fonts land -- the very moment the name
+         began. Each start holds the GPU's one thread for 11-20ms, and that thread also puts every frame on the
+         screen, so the name's first quarter second lost five to seven frames however light the page itself was
+         (traced, Chrome 158 at 2560px, 75Hz: six gaps of 21-59ms between frames in the first 0.3s). The sheet is
+         plain black until the name begins, so the run simply starts once the six have shown their first frame,
+         plus a breath for the last to reach the screen. Bounded: a first visit, whose loops are still on the
+         wire, is let through after 150ms, and nothing waits past 450ms. A desktop law -- a phone does not
+         preload a paused video (510), so there is nothing to wait for and it starts as it always did. */
+      const ldCalm = go => {
+        let fine = false; try { fine = matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (e) {}
+        const vs = fine ? [...document.querySelectorAll('video.vs-loop')] : [];
+        if (!vs.length) return go();
+        const t0 = performance.now(), up = v => v.readyState >= 2 || !!v.error || !v.isConnected;
+        const look = () => {
+          const dt = performance.now() - t0;
+          if (vs.every(up)) return setTimeout(go, dt < 20 ? 0 : 120);   /* already shown before the fonts landed: nothing is starting, nothing to let pass */
+          if (dt > 450 || (dt > 150 && !vs.some(v => v.readyState >= 1 || v.error))) return go();
+          setTimeout(look, 30);
+        };
+        look();
+      };
+      ldCalm(() => {
+        ldName.classList.add('lit');
+        ldCopy.classList.add('lit');
+        ldCnt.classList.add('lit');
+        requestAnimationFrame(() => {
+          if (!ldSheet.isConnected) return;   /* 509: the safety valve tore the sheet down while this frame waited (a tab left in the background past it) -- there is nothing to count, and counting threw */
+          ldName.classList.add('play');
+          ldCopy.classList.add('play');
+          ldCount();
+          /* Seen already in this tab: the run still plays, but it can be cut short
+             at any point. 510: an input taken before this frame (the fonts wait)
+             was held by ldListen and lands a frame after the arm -- never before
+             the six are in, which a cached reload has at once. */
+          if (ldSeen) ldArm();
+        });
       });
     });
   }
