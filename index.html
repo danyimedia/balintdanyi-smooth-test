@@ -11284,6 +11284,31 @@ document.querySelectorAll('.c2-line').forEach(c2Pull);   /* 411: the contact pag
         if (A4_WEBKIT){ gal.style.top = '0px'; gal.style.transform = 'translate3d(0,' + introTop.toFixed(1) + 'px,0)'; }
         else gal.style.top = introTop.toFixed(1) + 'px';
         gal.style.zIndex = 2; gal.style.clipPath = 'none';   /* 399: above its own card only -- every later card covers it */
+        /* SMOOTH-4: THE INTRO BAND RESTS WHILE IT IS COVERED (the desktop now does what a phone does, 516a). From the
+           ROLE card's arrival to the page's end this band sits under an opaque slide and is never seen, yet its ~60
+           cards were still moved every frame -- and in Chrome a script-moved layer makes the whole layer list be
+           rebuilt that frame (traced, Chrome 158 at 2560px, standing still on ROLE: 6.4ms of main thread a frame with
+           the band running, 2.5ms without). The later slides are opaque, a window tall and all stacked above this
+           band (z 5, 3, 6 over 2), so the band is covered when their union spans it. Hidden, place() keeps the cards'
+           books and skips their DOM (501); it comes back while still a margin under cover (hysteresis, so the edge
+           never chatters), placed in the same frame as 523's bands are, so its layers are drawn before a pixel shows. */
+        {
+          const mg = Math.min(Math.max(120, .15 * vh), (vh - bh1) / 2 - 48);
+          const wasHid = gal.style.visibility === 'hidden';
+          let cov = false;
+          if (mg >= 24){
+            const k = wasHid ? mg : mg + 40;
+            const iv = [[roleTop, roleTop + vh], [visY, visY + vh], [bgTop, bgTop + vh]].sort((p, q) => p[0] - q[0]);
+            let lo = iv[0][0], hi = iv[0][1];
+            const spans = () => lo <= introTop - k && hi >= introTop + bh1 + k;
+            for (let i = 1; i < iv.length && !cov; i++){
+              if (iv[i][0] <= hi - 1) hi = Math.max(hi, iv[i][1]);
+              else { cov = spans(); lo = iv[i][0]; hi = iv[i][1]; }
+            }
+            cov = cov || spans();
+          }
+          if (cov !== wasHid){ gal.style.visibility = cov ? 'hidden' : ''; if (!cov) place([gal]); }
+        }
         const gV = document.getElementById('a4GalV'), gB = document.getElementById('a4GalB');
         /* 503: `box` is the band's OWN height -- a band that scaled its cards
            needs no clip at all, and only the VISION slit still asks for one. */
