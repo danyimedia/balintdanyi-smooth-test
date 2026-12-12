@@ -10665,6 +10665,22 @@ document.querySelectorAll('.c2-line').forEach(c2Pull);   /* 411: the contact pag
         im.src = encodeURI(A4_GAL + 'G' + String(n).padStart(2, '0') + '.jpeg');
       }
     }, 2500));
+    /* SMOOTH-9: A BAND COMES BACK A FEW CARDS AT A TIME, OUT OF SIGHT. A band that turns visible puts all its cards
+       (92 at 2560px) on screen in one frame, and Chrome must decode and draw every picture before it can show that
+       frame: the page froze for 80-130ms the first time the VISION slit opened, and again when the covered INTRO band
+       (SMOOTH-4) returned on the way up (traced, Chrome 158 at 2560px: 9 and 7 frames lost in a row). The band is now
+       switched on a little early, where nothing of it can be seen -- INTRO while still under its slide, VISION behind
+       its closed slit -- with its cards held unpainted (`_cold`, read by place()), and A4_THAW of them are let through
+       each frame. The moment the band can really be seen, whatever is still cold is let through at once -- today's
+       behaviour, for a scroll too fast to finish. */
+    const A4_THAW = 8;
+    function a4Chill(el){ for (const c of el.children) c._cold = true; el._coldN = el.children.length; }
+    function a4Thaw(el, all){
+      if (!el._coldN) return;
+      let n = all ? Infinity : A4_THAW, left = 0;
+      for (const c of el.children){ if (!c._cold) continue; if (n > 0){ c._cold = false; n--; } else left++; }
+      el._coldN = left;
+    }
     function place(only){   /* 516a: only -- the bands to run (a phone's two corridors); the desktop runs all */
       /* the magazine's spread, straightened: a chevron track -- both edges
          near, the centre receding (z = -|x| * CK) -- each card tilted
@@ -10785,7 +10801,7 @@ document.querySelectorAll('.c2-line').forEach(c2Pull);   /* 411: the contact pag
           if (c._dirty){ c._dirty = false; a4Img(c, c._vi); }
           return;
         }
-        const vz = (c._hideL && swE < 1) ? 'hidden' : '';
+        const vz = ((c._hideL && swE < 1) || c._cold) ? 'hidden' : '';   /* SMOOTH-9: a card not yet thawed stays unpainted (a4Thaw) */
         if (c._v !== vz){ c._v = vz; c.style.visibility = vz; }
         const tf = 'translate3d(' + x.toFixed(2) + 'px,0,0) rotateY(90deg)';
         if (c._tf !== tf){ c._tf = tf; c.style.transform = tf; }
@@ -11328,27 +11344,38 @@ document.querySelectorAll('.c2-line').forEach(c2Pull);   /* 411: the contact pag
         {
           const mg = Math.min(Math.max(120, .15 * vh), (vh - bh1) / 2 - 48);
           const wasHid = gal.style.visibility === 'hidden';
-          let cov = false;
+          let cov = false, snug = false;
           if (mg >= 24){
-            const k = wasHid ? mg : mg + 40;
             const iv = [[roleTop, roleTop + vh], [visY, visY + vh], [bgTop, bgTop + vh]].sort((p, q) => p[0] - q[0]);
-            let lo = iv[0][0], hi = iv[0][1];
-            const spans = () => lo <= introTop - k && hi >= introTop + bh1 + k;
-            for (let i = 1; i < iv.length && !cov; i++){
-              if (iv[i][0] <= hi - 1) hi = Math.max(hi, iv[i][1]);
-              else { cov = spans(); lo = iv[i][0]; hi = iv[i][1]; }
-            }
-            cov = cov || spans();
+            const under = k => {   /* the slides' union spans the band with k to spare at either edge */
+              let lo = iv[0][0], hi = iv[0][1], ok = false;
+              const spans = () => lo <= introTop - k && hi >= introTop + bh1 + k;
+              for (let i = 1; i < iv.length && !ok; i++){
+                if (iv[i][0] <= hi - 1) hi = Math.max(hi, iv[i][1]);
+                else { ok = spans(); lo = iv[i][0]; hi = iv[i][1]; }
+              }
+              return ok || spans();
+            };
+            cov = under(wasHid ? mg : mg + 40);
+            snug = cov || under(12);
           }
-          if (cov !== wasHid){ gal.style.visibility = cov ? 'hidden' : ''; if (!cov) place([gal]); }
+          /* SMOOTH-9: it returns cold and thaws under cover; an edge that reaches it first lets the rest through */
+          if (cov !== wasHid){ gal.style.visibility = cov ? 'hidden' : ''; if (!cov){ if (snug){ a4Chill(gal); a4Thaw(gal); } else a4Thaw(gal, true); place([gal]); } }
+          else if (!cov && gal._coldN){ a4Thaw(gal, !snug); if (!snug) place([gal]); }
         }
         const gV = document.getElementById('a4GalV'), gB = document.getElementById('a4GalB');
         /* 503: `box` is the band's OWN height -- a band that scaled its cards
            needs no clip at all, and only the VISION slit still asks for one. */
         const rv = [];   /* 523: the bands turning visible this frame */
-        const band = (el, top, h, z, box) => {
-          const on = h > 0.5 && top > -(box + 6) && top < vh + 6;
-          if (on && el.style.visibility !== 'visible') rv.push(el);
+        const band = (el, top, h, z, box, warm) => {
+          const open = h > 0.5;
+          const on = (open || !!warm) && top > -(box + 6) && top < vh + 6;
+          if (on){
+            /* SMOOTH-9: switched on behind a shut slit (`warm`: its clip below has no height) the band starts cold and
+               thaws; once the slit is open every card shows at once, as it always did */
+            if (el.style.visibility !== 'visible'){ if (open) a4Thaw(el, true); else { a4Chill(el); a4Thaw(el); } rv.push(el); }
+            else if (el._coldN){ a4Thaw(el, open); if (open) rv.push(el); }
+          }
           el.style.visibility = on ? 'visible' : 'hidden';
           if (!on) return;
           if (A4_WEBKIT){ el.style.top = '0px'; el.style.transform = 'translate3d(0,' + top.toFixed(1) + 'px,0)'; }   /* 523: the seat by transform, as INTRO's */
@@ -11358,10 +11385,16 @@ document.querySelectorAll('.c2-line').forEach(c2Pull);   /* 411: the contact pag
           el.style.clipPath = 'inset(' + c.toFixed(1) + 'px -120px ' + c.toFixed(1) + 'px -120px)';   /* 426: the clip breathes SIDEWAYS -- the outer faces bleed past the margins instead of chopping */
         };
         const slitV = visSlitB - visSlitT;
-        const hV = slitV * Math.min(
-          Math.min(1, Math.max(0, (x2 - .40 * vh) / (.24 * vh))),
-          1 - Math.min(1, Math.max(0, (e4 - .42 * vh) / (.24 * vh))));
-        band(gV, visY + (visSlitT + visSlitB) / 2 - bandH4 / 2, hV, 4, bandH4);
+        const fA4 = Math.min(1, Math.max(0, (x2 - .40 * vh) / (.24 * vh))),
+              fB4 = 1 - Math.min(1, Math.max(0, (e4 - .42 * vh) / (.24 * vh)));
+        const hV = slitV * Math.min(fA4, fB4);
+        /* SMOOTH-9: the slit is shut but a short way from opening, from either side (.22 of a window of the ROLE travel, .12 of BACKGROUND's) -- the band is switched on
+           behind it and thaws there. Not in WebKit, which this was not measured in: there it opens as it always did. */
+        let warmV = !A4_WEBKIT && hV <= 0.5 && ((fB4 > 0 && x2 > .18 * vh) || (fA4 > 0 && e4 < .78 * vh));
+        /* a reader who stops there is not charged for a band he cannot see: after 2.5s it rests again, until the
+           slit has opened or the page has left this stretch */
+        if (warmV){ const tW = performance.now(); if (!gV._warmT) gV._warmT = tW; if (tW - gV._warmT > 2500) warmV = false; } else gV._warmT = 0;
+        band(gV, visY + (visSlitT + visSlitB) / 2 - bandH4 / 2, hV, 4, bandH4, warmV);
         /* 419: the band is a UNIT-SPACE container -- box [417..691] on the
            sheet, scaling with everything anchored to it (the equal pads
            above and below are unit constants, so the layout is responsive

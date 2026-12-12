@@ -1,6 +1,6 @@
 # balintdanyi.com: smooth-animation test copy
 
-A copy of `danyimedia/balintdanyi` (taken at commit `96c0954`, "529: creative director") with eight animation fixes built in. It exists so the fixes can be tried at their own address without touching the live site.
+A copy of `danyimedia/balintdanyi` (taken at commit `96c0954`, "529: creative director") with nine animation fixes built in. It exists so the fixes can be tried at their own address without touching the live site.
 
 Nothing here is connected to balintdanyi.com: the `CNAME` file is removed and the page is marked `noindex`.
 
@@ -16,6 +16,7 @@ Each fix is its own commit, so any one of them can be ported on its own. All cha
 6. **Loader: the extras wait for the statement.** The two Vimeo players and the About frames used to start under the name's arrival on any cached visit. They now start when the statement's last word has landed.
 7. **Loader: no font-size transition on the contact title under the sheet.** It forced a layout on every frame of the name's first half second.
 8. **Loader: the name starts once the six hero loops have shown a frame** (desktop only, at most 450 ms later). Their video decoders were starting in the same quarter second as the name.
+9. **About: a picture band comes back a few cards at a time, out of sight** (desktop). Turning a band on put all its cards on screen in one frame and Chrome froze for about a tenth of a second while it decoded them (the first VISION opening, and the INTRO band's return from fix 4). The band is now switched on a little early, under its slide or behind its closed slit, and eight cards are let through per frame. VISION's early start is off in Safari, where it was not measured.
 
 ## Not ported
 
